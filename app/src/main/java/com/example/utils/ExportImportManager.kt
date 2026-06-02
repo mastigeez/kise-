@@ -63,13 +63,18 @@ object ExportImportManager {
         return root.toString()
     }
 
-    fun shareEncryptedData(context: Context, jsonData: String, password: String) {
+    fun shareEncryptedData(context: Context, jsonData: String, password: String, hint: String) {
         val encrypted = CryptoUtils.encrypt(jsonData, password)
+        
+        val wrapper = JSONObject()
+        wrapper.put("password_hint", hint)
+        wrapper.put("encrypted_data", encrypted)
+        
         val tempDir = File(context.cacheDir, "exports")
         tempDir.mkdirs()
         val file = File(tempDir, "Backup_${System.currentTimeMillis()}.enc")
         
-        file.writeText(encrypted)
+        file.writeText(wrapper.toString())
         
         try {
             val uri: Uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", file)
@@ -87,9 +92,29 @@ object ExportImportManager {
         }
     }
 
+    fun readHint(context: Context, uri: Uri): String? {
+        return try {
+            val inputStream = context.contentResolver.openInputStream(uri) ?: return null
+            val text = InputStreamReader(inputStream).readText()
+            val root = JSONObject(text)
+            root.optString("password_hint", null).takeIf { it.isNotBlank() }
+        } catch (e: Exception) {
+            null
+        }
+    }
+
     fun decryptAndParse(context: Context, uri: Uri, password: String): ParsedData {
         val inputStream = context.contentResolver.openInputStream(uri) ?: throw IllegalArgumentException("Could not open file")
-        val encrypted = InputStreamReader(inputStream).readText()
+        val fileContent = InputStreamReader(inputStream).readText()
+        
+        val encrypted = try {
+            val root = JSONObject(fileContent)
+            root.getString("encrypted_data")
+        } catch (e: Exception) {
+            // Fallback for older backups that are just raw ciphertext
+            fileContent
+        }
+        
         val decryptedJson = CryptoUtils.decrypt(encrypted, password)
         
         val root = JSONObject(decryptedJson)

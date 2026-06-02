@@ -18,6 +18,11 @@ class AppSettingsRepository(private val context: Context) {
         val PIN_KEY = stringPreferencesKey("app_pin")
         val PROFILE_NAME_KEY = stringPreferencesKey("profile_name")
         val PROFILE_PIC_URI_KEY = stringPreferencesKey("profile_pic_uri")
+
+        fun hashPin(pin: String): String {
+            val bytes = java.security.MessageDigest.getInstance("SHA-256").digest(pin.toByteArray())
+            return bytes.joinToString("") { "%02x".format(it) }
+        }
     }
 
     val languageFlow: Flow<String> = context.dataStore.data.map { preferences ->
@@ -67,7 +72,7 @@ class AppSettingsRepository(private val context: Context) {
             if (pin == null) {
                 preferences.remove(PIN_KEY)
             } else {
-                preferences[PIN_KEY] = pin
+                preferences[PIN_KEY] = hashPin(pin)
             }
         }
     }

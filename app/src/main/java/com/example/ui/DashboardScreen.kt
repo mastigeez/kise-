@@ -1,5 +1,8 @@
 package com.example.ui
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.*
@@ -29,9 +32,12 @@ import java.text.NumberFormat
 import androidx.compose.ui.res.painterResource
 import androidx.compose.material.icons.filled.Visibility
 import androidx.compose.material.icons.filled.VisibilityOff
+import androidx.compose.material.icons.filled.Calculate
+import androidx.compose.material.icons.filled.Add
 
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.draw.shadow
 import java.util.Calendar
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -48,6 +54,23 @@ fun DashboardScreen(viewModel: FinanceViewModel) {
     val income = transactions.filter { it.type == "INCOME" }.sumOf { it.amount }
     val expense = transactions.filter { it.type == "EXPENSE" }.sumOf { it.amount }
     val balance = income - expense
+    
+    val animatedBalance by animateFloatAsState(
+        targetValue = balance.toFloat(),
+        animationSpec = tween(durationMillis = 800, easing = FastOutSlowInEasing),
+        label = "balance"
+    )
+    val animatedIncome by animateFloatAsState(
+        targetValue = income.toFloat(),
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "income"
+    )
+    val animatedExpense by animateFloatAsState(
+        targetValue = expense.toFloat(),
+        animationSpec = tween(durationMillis = 600, easing = FastOutSlowInEasing),
+        label = "expense"
+    )
+    
     val formatter = NumberFormat.getNumberInstance().apply {
         minimumFractionDigits = 2
         maximumFractionDigits = 2
@@ -62,25 +85,20 @@ fun DashboardScreen(viewModel: FinanceViewModel) {
         else -> strings.goodEvening
     }
 
-    val displayBalance = if (isBalanceHidden) "****" else formatter.format(balance)
-    val displayIncome = if (isBalanceHidden) "****" else "+ ${formatter.format(income)}"
-    val displayExpense = if (isBalanceHidden) "****" else "- ${formatter.format(expense)}"
+    val displayBalance = if (isBalanceHidden) "****" else formatter.format(animatedBalance.toDouble())
+    val displayIncome = if (isBalanceHidden) "****" else "+ ${formatter.format(animatedIncome.toDouble())}"
+    val displayExpense = if (isBalanceHidden) "****" else "- ${formatter.format(animatedExpense.toDouble())}"
 
-    var incomeAmount by remember { mutableStateOf("") }
-    var incomeCategory by remember { mutableStateOf("ደመወዝ") }
-    var incomeNote by remember { mutableStateOf("") }
+    var showAddSheet by remember { mutableStateOf(false) }
 
-    var expenseAmount by remember { mutableStateOf("") }
-    var expenseCategory by remember { mutableStateOf("ምግብ") }
-    var expenseNote by remember { mutableStateOf("") }
-
-    LazyColumn(
-        modifier = Modifier
-            .fillMaxSize()
-            .background(MaterialTheme.colorScheme.background)
-            .padding(16.dp),
-        verticalArrangement = Arrangement.spacedBy(24.dp)
-    ) {
+    Box(modifier = Modifier.fillMaxSize()) {
+        LazyColumn(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(MaterialTheme.colorScheme.background)
+                .padding(16.dp),
+            verticalArrangement = Arrangement.spacedBy(24.dp)
+        ) {
         item {
             Row(
                 modifier = Modifier.fillMaxWidth(),
@@ -103,7 +121,7 @@ fun DashboardScreen(viewModel: FinanceViewModel) {
                 ) {
                     var showCalculator by remember { mutableStateOf(false) }
                     IconButton(onClick = { showCalculator = true }) {
-                        Icon(painterResource(android.R.drawable.ic_menu_sort_by_size), contentDescription = "Calculator", tint = MaterialTheme.colorScheme.primary)
+                        Icon(Icons.Default.Calculate, contentDescription = "Calculator", tint = MaterialTheme.colorScheme.primary)
                     }
                     if (showCalculator) {
                         CalculatorDialog(onDismiss = { showCalculator = false })
@@ -193,101 +211,154 @@ fun DashboardScreen(viewModel: FinanceViewModel) {
         }
 
         item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(strings.addIncome, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = incomeAmount,
-                        onValueChange = { incomeAmount = it },
-                        label = { Text(strings.amount) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = incomeNote,
-                        onValueChange = { incomeNote = it },
-                        label = { Text(strings.note) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            val amt = incomeAmount.toDoubleOrNull()
-                            if (amt != null) {
-                                viewModel.addIncome(amt, incomeCategory, incomeNote)
-                                incomeAmount = ""
-                                incomeNote = ""
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.primary),
-                        modifier = Modifier.align(Alignment.End),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(strings.add, color = Color.White)
-                    }
-                }
-            }
-        }
-
-        item {
-            Card(
-                modifier = Modifier.fillMaxWidth(),
-                shape = RoundedCornerShape(20.dp),
-                colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-                border = androidx.compose.foundation.BorderStroke(1.dp, MaterialTheme.colorScheme.outline)
-            ) {
-                Column(Modifier.padding(16.dp)) {
-                    Text(strings.addExpense, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 14.sp, fontWeight = FontWeight.Bold)
-                    Spacer(Modifier.height(12.dp))
-                    OutlinedTextField(
-                        value = expenseAmount,
-                        onValueChange = { expenseAmount = it },
-                        label = { Text(strings.amount) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Spacer(Modifier.height(8.dp))
-                    OutlinedTextField(
-                        value = expenseNote,
-                        onValueChange = { expenseNote = it },
-                        label = { Text(strings.note) },
-                        modifier = Modifier.fillMaxWidth(),
-                        shape = RoundedCornerShape(12.dp)
-                    )
-                    Spacer(Modifier.height(12.dp))
-                    Button(
-                        onClick = {
-                            val amt = expenseAmount.toDoubleOrNull()
-                            if (amt != null) {
-                                viewModel.addExpense(amt, expenseCategory, expenseNote)
-                                expenseAmount = ""
-                                expenseNote = ""
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                            }
-                        },
-                        colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error),
-                        modifier = Modifier.align(Alignment.End),
-                        shape = RoundedCornerShape(12.dp)
-                    ) {
-                        Text(strings.add, color = Color.White)
-                    }
-                }
-            }
-        }
-        
-        item {
-            Spacer(Modifier.height(40.dp))
+            Spacer(Modifier.height(80.dp))
         }
     }
+
+    FloatingActionButton(
+        onClick = { showAddSheet = true },
+        modifier = Modifier
+            .align(Alignment.BottomEnd)
+            .padding(bottom = 80.dp, end = 16.dp)
+            .shadow(8.dp, CircleShape),
+        containerColor = MaterialTheme.colorScheme.primary,
+        shape = CircleShape
+    ) {
+        Icon(Icons.Default.Add, contentDescription = "Add Transaction", tint = MaterialTheme.colorScheme.onPrimary)
+    }
+
+    if (showAddSheet) {
+        var selectedType by remember { mutableStateOf("EXPENSE") }
+        var amount by remember { mutableStateOf("") }
+        var note by remember { mutableStateOf("") }
+        var category by remember { mutableStateOf("ምግብ") }
+        var isDropdownExpanded by remember { mutableStateOf(false) }
+
+        val incomeCategories = listOf("ደመወዝ", "ንግድ", "ስጦታ", "ኢንቨስትመንት", "ሌላ")
+        val expenseCategories = listOf("ምግብ", "ትራንስፖርት", "ጤና", "ትምህርት", "መዝናኛ", "ቤት", "ልብስ", "ሌላ")
+
+        ModalBottomSheet(
+            onDismissRequest = { showAddSheet = false },
+            containerColor = MaterialTheme.colorScheme.background,
+            dragHandle = { BottomSheetDefaults.DragHandle() }
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(start = 20.dp, end = 20.dp, bottom = 32.dp)
+            ) {
+                // Toggle buttons row
+                Row(
+                    modifier = Modifier.fillMaxWidth().padding(bottom = 16.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)
+                ) {
+                    val isIncome = selectedType == "INCOME"
+                    Button(
+                        onClick = {
+                            selectedType = "INCOME"
+                            category = incomeCategories.first()
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (isIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("💰 ገቢ", fontWeight = FontWeight.Bold)
+                    }
+
+                    Button(
+                        onClick = {
+                            selectedType = "EXPENSE"
+                            category = expenseCategories.first()
+                        },
+                        modifier = Modifier.weight(1f),
+                        colors = ButtonDefaults.buttonColors(
+                            containerColor = if (!isIncome) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.surfaceVariant,
+                            contentColor = if (!isIncome) Color.White else MaterialTheme.colorScheme.onSurfaceVariant
+                        ),
+                        shape = RoundedCornerShape(12.dp)
+                    ) {
+                        Text("💸 ወጪ", fontWeight = FontWeight.Bold)
+                    }
+                }
+
+                OutlinedTextField(
+                    value = amount,
+                    onValueChange = { amount = it },
+                    label = { Text("Amount") },
+                    keyboardOptions = androidx.compose.foundation.text.KeyboardOptions(keyboardType = androidx.compose.ui.text.input.KeyboardType.Decimal),
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+                Spacer(Modifier.height(8.dp))
+
+                ExposedDropdownMenuBox(
+                    expanded = isDropdownExpanded,
+                    onExpandedChange = { isDropdownExpanded = !isDropdownExpanded }
+                ) {
+                    OutlinedTextField(
+                        value = category,
+                        onValueChange = {},
+                        readOnly = true,
+                        label = { Text("Category") },
+                        trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = isDropdownExpanded) },
+                        modifier = Modifier.menuAnchor().fillMaxWidth(),
+                        shape = RoundedCornerShape(12.dp)
+                    )
+                    ExposedDropdownMenu(
+                        expanded = isDropdownExpanded,
+                        onDismissRequest = { isDropdownExpanded = false }
+                    ) {
+                        val items = if (selectedType == "INCOME") incomeCategories else expenseCategories
+                        items.forEach { selectionOption ->
+                            DropdownMenuItem(
+                                text = { Text(selectionOption) },
+                                onClick = {
+                                    category = selectionOption
+                                    isDropdownExpanded = false
+                                }
+                            )
+                        }
+                    }
+                }
+
+                Spacer(Modifier.height(8.dp))
+                OutlinedTextField(
+                    value = note,
+                    onValueChange = { note = it },
+                    label = { Text("Note (Optional)") },
+                    modifier = Modifier.fillMaxWidth(),
+                    shape = RoundedCornerShape(12.dp)
+                )
+
+                Spacer(Modifier.height(16.dp))
+                Button(
+                    onClick = {
+                        val amt = amount.toDoubleOrNull()
+                        if (amt != null && amt > 0) {
+                            if (selectedType == "INCOME") viewModel.addIncome(amt, category, note)
+                            else viewModel.addExpense(amt, category, note)
+                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            amount = ""
+                            note = ""
+                            category = if (selectedType == "INCOME") incomeCategories.first() else expenseCategories.first()
+                            showAddSheet = false
+                        }
+                    },
+                    modifier = Modifier.fillMaxWidth(),
+                    colors = ButtonDefaults.buttonColors(
+                        containerColor = if (selectedType == "INCOME") Color(0xFF22C55E) else MaterialTheme.colorScheme.error
+                    ),
+                    shape = RoundedCornerShape(12.dp)
+                ) {
+                    Text(if (selectedType == "INCOME") "💰 ገቢ ጨምር" else "💸 ወጪ ጨምር", color = Color.White, fontWeight = FontWeight.Bold, modifier = Modifier.padding(vertical = 4.dp))
+                }
+            }
+        }
+    }
+}
 }
 
 @Composable

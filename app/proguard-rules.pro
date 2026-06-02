@@ -1,4 +1,17 @@
 # Add project specific ProGuard rules here.
+-keep class com.example.data.** { *; }
+
+-keepattributes *Annotation*
+-keepclassmembers class ** {
+    @androidx.room.Query *;
+    @androidx.room.Insert *;
+    @androidx.room.Delete *;
+    @androidx.room.Update *;
+}
+
+-keepclassmembers class * extends androidx.room.RoomDatabase {
+    <init>(...);
+}
 # You can control the set of applied configuration files using the
 # proguardFiles setting in build.gradle.
 #

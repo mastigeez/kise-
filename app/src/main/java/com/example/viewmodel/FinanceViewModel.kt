@@ -171,19 +171,29 @@ class FinanceViewModel(
         }
     }
     
+    private val _messageEvent = kotlinx.coroutines.flow.MutableSharedFlow<String>()
+    val messageEvent: kotlinx.coroutines.flow.SharedFlow<String> = _messageEvent
+
     fun clearAllData() {
         viewModelScope.launch {
             repository.clearAll()
+            _messageEvent.emit("All Data Cleared")
         }
     }
     
-    fun exportData(password: String) {
+    fun exportData(password: String, hint: String) {
         viewModelScope.launch {
-            val txs = transactions.value
-            val ts = tasks.value
-            val ns = notes.value
-            val json = com.example.utils.ExportImportManager.createExportJson(txs, ts, ns)
-            com.example.utils.ExportImportManager.shareEncryptedData(applicationContext, json, password)
+            try {
+                val txs = transactions.value
+                val ts = tasks.value
+                val ns = notes.value
+                val json = com.example.utils.ExportImportManager.createExportJson(txs, ts, ns)
+                com.example.utils.ExportImportManager.shareEncryptedData(applicationContext, json, password, hint)
+                // Export intent will show, but notify success too
+                _messageEvent.emit("Export Prepared Successfully")
+            } catch (e: Exception) {
+                _messageEvent.emit("Export Failed: ${e.message}")
+            }
         }
     }
 
@@ -197,8 +207,10 @@ class FinanceViewModel(
                     if (doNotes) parsed.notes else null,
                     replace
                 )
+                _messageEvent.emit("Import Successful")
             } catch (e: Exception) {
                 e.printStackTrace()
+                _messageEvent.emit("Import Failed: Incorrect Password or Corrupt File")
             }
         }
     }

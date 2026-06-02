@@ -1,5 +1,7 @@
 package com.example.ui
 
+import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -13,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
@@ -67,9 +70,11 @@ fun TransactionsScreen(viewModel: FinanceViewModel) {
         }
 
         if (transactions.isEmpty()) {
-            Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
-                Text(strings.noTransactions + "\n" + strings.addTransactionsHint, color = MaterialTheme.colorScheme.onSurfaceVariant, textAlign = androidx.compose.ui.text.style.TextAlign.Center)
-            }
+            EmptyStateView(
+                emoji = "💸",
+                title = "ምንም ግብይት የለም",
+                subtitle = "ገቢ እና ወጪዎን ለመጀመር\nዳሽቦርዱ ላይ + ይጫኑ"
+            )
         } else {
             Card(
                 modifier = Modifier.fillMaxWidth().weight(1f),
@@ -80,61 +85,144 @@ fun TransactionsScreen(viewModel: FinanceViewModel) {
                 LazyColumn() {
                     items(transactions.size) { index ->
                         val tx = transactions[index]
-                        Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(16.dp),
-                            verticalAlignment = Alignment.CenterVertically
-                        ) {
-                            val bgColor = if (tx.type == "INCOME") Color(0xFFDBEAFE) else Color(0xFFFFEDD5)
-                            val iconColor = if (tx.type == "INCOME") Color(0xFF2563EB) else Color(0xFFEA580C)
-                            val iconText = if (tx.type == "INCOME") "💼" else "💸"
-                            
-                            Box(
-                                modifier = Modifier
-                                    .size(40.dp)
-                                    .background(bgColor, CircleShape),
-                                contentAlignment = Alignment.Center
-                            ) {
-                                Text(iconText)
-                            }
-                            
-                            Spacer(Modifier.width(16.dp))
-                            
-                            Column(Modifier.weight(1f)) {
-                                Text(tx.category, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
-                                Spacer(Modifier.height(4.dp))
-                                val sdf = SimpleDateFormat("MMM dd • hh:mm a", Locale.getDefault())
-                                Text(sdf.format(Date(tx.date)), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
-                                if (tx.note.isNotBlank()) {
-                                    Text(tx.note, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
-                                }
-                            }
-                            
-                            Column(horizontalAlignment = Alignment.End) {
-                                val color = if (tx.type == "INCOME") Color(0xFF10B981) else MaterialTheme.colorScheme.error
-                                val sign = if (tx.type == "INCOME") "+" else "-"
-                                Text(
-                                    text = "$sign${formatter.format(tx.amount)}", 
-                                    fontSize = 14.sp, 
-                                    fontWeight = FontWeight.Bold, 
-                                    color = color,
-                                    fontFamily = FontFamily.Monospace
-                                )
-                                Spacer(Modifier.height(8.dp))
-                                IconButton(onClick = { txToDelete = tx.id },
-                                    modifier = Modifier.size(24.dp)) {
-                                    Icon(Icons.Default.Delete, contentDescription = "Delete", tint = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.size(16.dp))
-                                }
-                            }
-                        }
                         
-                        if (index < transactions.size - 1) {
-                            HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                        var visible by androidx.compose.runtime.remember { androidx.compose.runtime.mutableStateOf(false) }
+                        androidx.compose.runtime.LaunchedEffect(Unit) {
+                            kotlinx.coroutines.delay(index * 60L)
+                            visible = true
+                        }
+                        androidx.compose.animation.AnimatedVisibility(
+                            visible = visible,
+                            enter = androidx.compose.animation.fadeIn(androidx.compose.animation.core.tween(300)) + androidx.compose.animation.slideInVertically(
+                                animationSpec = androidx.compose.animation.core.tween(300, easing = androidx.compose.animation.core.FastOutSlowInEasing),
+                                initialOffsetY = { it / 3 }
+                            )
+                        ) {
+                            val dismissState = rememberSwipeToDismissBoxState(
+                                confirmValueChange = { value ->
+                                    if (value == SwipeToDismissBoxValue.EndToStart) {
+                                        txToDelete = tx.id
+                                        true
+                                    } else false
+                                },
+                                positionalThreshold = { it * 0.4f }
+                            )
+
+                            androidx.compose.runtime.LaunchedEffect(txToDelete) {
+                                if (txToDelete == null) {
+                                    dismissState.reset()
+                                }
+                            }
+
+                            SwipeToDismissBox(
+                                state = dismissState,
+                                enableDismissFromStartToEnd = false,
+                                enableDismissFromEndToStart = true,
+                                backgroundContent = {
+                                    val color by animateColorAsState(
+                                        targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart)
+                                            Color(0xFFEF4444) else Color(0xFFFFCDD2),
+                                        label = "swipe_bg"
+                                    )
+                                    val scale by animateFloatAsState(
+                                        targetValue = if (dismissState.targetValue == SwipeToDismissBoxValue.EndToStart)
+                                            1f else 0.75f,
+                                        label = "swipe_icon_scale"
+                                    )
+                                    Box(
+                                        modifier = Modifier
+                                            .fillMaxSize()
+                                            .background(color)
+                                            .padding(end = 20.dp),
+                                        contentAlignment = Alignment.CenterEnd
+                                    ) {
+                                        Icon(
+                                            imageVector = Icons.Default.Delete,
+                                            contentDescription = "Delete",
+                                            tint = Color.White,
+                                            modifier = Modifier.scale(scale).size(24.dp)
+                                        )
+                                    }
+                                }
+                            ) {
+                                Column {
+                                    Row(
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .background(MaterialTheme.colorScheme.surface)
+                                            .padding(16.dp),
+                                        verticalAlignment = Alignment.CenterVertically
+                                    ) {
+                                        val style = getCategoryStyle(tx.category, tx.type)
+                                        
+                                        Box(
+                                            modifier = Modifier
+                                                .size(44.dp)
+                                                .background(style.bgColor, RoundedCornerShape(14.dp)),
+                                            contentAlignment = Alignment.Center
+                                        ) {
+                                            Text(style.emoji, fontSize = 20.sp)
+                                        }
+                                        
+                                        Spacer(Modifier.width(16.dp))
+                                        
+                                        Column(Modifier.weight(1f)) {
+                                            Text(tx.category, fontSize = 14.sp, fontWeight = FontWeight.Bold, color = MaterialTheme.colorScheme.onSurface)
+                                            Spacer(Modifier.height(4.dp))
+                                            val sdf = SimpleDateFormat("MMM dd • hh:mm a", Locale.getDefault())
+                                            Text(sdf.format(Date(tx.date)), fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant)
+                                            if (tx.note.isNotBlank()) {
+                                                Text(tx.note, fontSize = 10.sp, color = MaterialTheme.colorScheme.onSurfaceVariant, modifier = Modifier.padding(top = 2.dp))
+                                            }
+                                        }
+                                        
+                                        Column(horizontalAlignment = Alignment.End) {
+                                            val color = if (tx.type == "INCOME") Color(0xFF10B981) else MaterialTheme.colorScheme.error
+                                            val sign = if (tx.type == "INCOME") "+" else "-"
+                                            Text(
+                                                text = "$sign${formatter.format(tx.amount)}", 
+                                                fontSize = 14.sp, 
+                                                fontWeight = FontWeight.Bold, 
+                                                color = color,
+                                                fontFamily = FontFamily.Monospace
+                                            )
+                                        }
+                                    }
+                                    
+                                    if (index < transactions.size - 1) {
+                                        HorizontalDivider(color = MaterialTheme.colorScheme.outline)
+                                    }
+                                }
+                            }
                         }
                     }
                 }
             }
         }
+    }
+}
+
+data class CategoryStyle(val emoji: String, val bgColor: Color, val iconColor: Color)
+
+fun getCategoryStyle(category: String, type: String): CategoryStyle {
+    return when (category) {
+        // EXPENSE categories
+        "ምግብ"        -> CategoryStyle("🍽️", Color(0xFFFFF3E0), Color(0xFFE65100))
+        "ትራንስፖርት"   -> CategoryStyle("🚗", Color(0xFFE3F2FD), Color(0xFF1565C0))
+        "ጤና"         -> CategoryStyle("🏥", Color(0xFFE8F5E9), Color(0xFF2E7D32))
+        "ትምህርት"      -> CategoryStyle("📚", Color(0xFFF3E5F5), Color(0xFF6A1B9A))
+        "መዝናኛ"       -> CategoryStyle("🎮", Color(0xFFFCE4EC), Color(0xFFC62828))
+        "ቤት"         -> CategoryStyle("🏠", Color(0xFFE0F2F1), Color(0xFF00695C))
+        "ልብስ"        -> CategoryStyle("👗", Color(0xFFFFF8E1), Color(0xFFF57F17))
+        // INCOME categories  
+        "ደመወዝ"       -> CategoryStyle("💼", Color(0xFFE3F2FD), Color(0xFF1565C0))
+        "ንግድ"        -> CategoryStyle("📈", Color(0xFFE8F5E9), Color(0xFF2E7D32))
+        "ስጦታ"        -> CategoryStyle("🎁", Color(0xFFFCE4EC), Color(0xFFC62828))
+        "ኢንቨስትመንት"  -> CategoryStyle("💹", Color(0xFFE0F7FA), Color(0xFF00838F))
+        // default
+        else -> if (type == "INCOME")
+                    CategoryStyle("💰", Color(0xFFE8F5E9), Color(0xFF2E7D32))
+                else
+                    CategoryStyle("💸", Color(0xFFFFF3E0), Color(0xFFE65100))
     }
 }

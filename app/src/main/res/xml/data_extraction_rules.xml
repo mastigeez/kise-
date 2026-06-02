@@ -5,15 +5,8 @@
 -->
 <data-extraction-rules>
     <cloud-backup>
-        <!-- TODO: Use <include> and <exclude> to control what is backed up.
-        <include .../>
-        <exclude .../>
-        -->
+        <exclude domain="sharedpref" path="kise_settings.preferences_pb"/>
+        <!-- For datastore, the domain is often just "sharedpref" or "file" based on where datastore is put. Actually the file is in 'files/datastore/kise_settings.preferences_pb', so let's exclude the datastore dir. -->
+        <exclude domain="file" path="datastore/kise_settings.preferences_pb"/>
     </cloud-backup>
-    <!--
-    <device-transfer>
-        <include .../>
-        <exclude .../>
-    </device-transfer>
-    -->
 </data-extraction-rules>

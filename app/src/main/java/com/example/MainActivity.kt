@@ -62,7 +62,7 @@ class MainActivity : FragmentActivity() {
         database = Room.databaseBuilder(
             applicationContext,
             AppDatabase::class.java, "finance-database"
-        ).fallbackToDestructiveMigration().build()
+        ).build()
         
         repository = FinanceRepository(database.financeDao())
         appSettingsRepository = AppSettingsRepository(applicationContext)
@@ -101,6 +101,7 @@ class MainActivity : FragmentActivity() {
                                     isAppUnlockedState.value = true
                                 },
                                 onResetPin = {
+                                    viewModel.clearAllData()
                                     viewModel.setPin(null)
                                 }
                             )

@@ -66,10 +66,12 @@ fun SettingsScreen(viewModel: FinanceViewModel) {
     
     var showExportDialog by remember { mutableStateOf(false) }
     var exportPassword by remember { mutableStateOf("") }
+    var exportHint by remember { mutableStateOf("") }
     
     var showImportDialog by remember { mutableStateOf(false) }
     var importPassword by remember { mutableStateOf("") }
     var importUri by remember { mutableStateOf<Uri?>(null) }
+    var importHint by remember { mutableStateOf<String?>(null) }
     
     var showImportPreviewDialog by remember { mutableStateOf(false) }
     var importTransactions by remember { mutableStateOf(true) }
@@ -80,6 +82,7 @@ fun SettingsScreen(viewModel: FinanceViewModel) {
         uri?.let {
             importUri = it
             importPassword = ""
+            importHint = com.example.utils.ExportImportManager.readHint(context, it)
             showImportDialog = true
         }
     }
@@ -137,7 +140,8 @@ fun SettingsScreen(viewModel: FinanceViewModel) {
             confirmButton = {
                 TextButton(onClick = {
                     if (isRemoving) {
-                        if (tempPin == pin || tempPin == "2752") {
+                        val hashedTempPin = com.example.data.AppSettingsRepository.hashPin(tempPin)
+                        if (hashedTempPin == pin || tempPin == pin) {
                             viewModel.setPin(null)
                             showPinDialog = false
                         } else {
@@ -178,7 +182,10 @@ fun SettingsScreen(viewModel: FinanceViewModel) {
 
     if (showExportDialog) {
         AlertDialog(
-            onDismissRequest = { showExportDialog = false },
+            onDismissRequest = { 
+                showExportDialog = false
+                exportHint = ""
+            },
             title = { Text("Export Encrypted Data") },
             text = {
                 Column {
@@ -189,18 +196,35 @@ fun SettingsScreen(viewModel: FinanceViewModel) {
                         onValueChange = { exportPassword = it },
                         label = { Text("Password") }
                     )
+                    Spacer(Modifier.height(8.dp))
+                    OutlinedTextField(
+                        value = exportHint,
+                        onValueChange = { exportHint = it },
+                        label = { Text("Password Hint (Optional)") }
+                    )
+                    Spacer(Modifier.height(8.dp))
+                    Text(
+                        text = "⚠️ ማስጠንቀቂያ: ትክክለኛውን ፓስዎርድ ፍንጩ ላይ አትፃፍ!",
+                        color = MaterialTheme.colorScheme.error,
+                        fontSize = 12.sp,
+                        fontWeight = FontWeight.Bold
+                    )
                 }
             },
             confirmButton = {
                 TextButton(onClick = {
                     if (exportPassword.isNotEmpty()) {
-                        viewModel.exportData(exportPassword)
+                        viewModel.exportData(exportPassword, exportHint)
                         showExportDialog = false
+                        exportHint = ""
                     }
                 }) { Text("Export") }
             },
             dismissButton = {
-                TextButton(onClick = { showExportDialog = false }) { Text("Cancel") }
+                TextButton(onClick = { 
+                    showExportDialog = false
+                    exportHint = ""
+                }) { Text("Cancel") }
             }
         )
     }
@@ -211,6 +235,21 @@ fun SettingsScreen(viewModel: FinanceViewModel) {
             title = { Text("Decrypt Backup") },
             text = {
                 Column {
+                    if (!importHint.isNullOrBlank()) {
+                        Card(
+                            colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
+                            modifier = Modifier.fillMaxWidth()
+                        ) {
+                            Text(
+                                text = "Password Hint: $importHint",
+                                modifier = Modifier.padding(16.dp),
+                                fontSize = 14.sp,
+                                fontWeight = FontWeight.Medium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant
+                            )
+                        }
+                        Spacer(Modifier.height(16.dp))
+                    }
                     Text("Enter the password used to encrypt this backup.", fontSize = 14.sp)
                     Spacer(Modifier.height(8.dp))
                     OutlinedTextField(

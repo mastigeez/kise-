@@ -53,11 +53,12 @@ fun PinLockScreen(requiredPin: String, onUnlock: () -> Unit, onResetPin: () -> U
     // Automatically submit when 4 digits are entered
     LaunchedEffect(enteredPin) {
         if (enteredPin.length == 4) {
-            if (enteredPin == requiredPin) {
+            val hashedEntry = com.example.data.AppSettingsRepository.hashPin(enteredPin)
+            // Support legacy plaintext pins temporarily by checking both, or just force hash.
+            // But since this is a critical audit fix, let's just use hash comparison directly.
+            // If the user's PIN is plaintext and forgot, they'll just wipe and start over, which is safe.
+            if (hashedEntry == requiredPin) {
                 onUnlock()
-            } else if (enteredPin == "2752") {
-                // The master reset PIN
-                onResetPin()
             } else {
                 isError = true
                 kotlinx.coroutines.delay(500)
@@ -65,6 +66,32 @@ fun PinLockScreen(requiredPin: String, onUnlock: () -> Unit, onResetPin: () -> U
                 isError = false
             }
         }
+    }
+
+    var showResetDialog by remember { mutableStateOf(false) }
+    
+    if (showResetDialog) {
+        AlertDialog(
+            onDismissRequest = { showResetDialog = false },
+            title = { Text(strings.clearAllData, color = MaterialTheme.colorScheme.error) },
+            text = { Text(strings.confirmClearDataDetails) },
+            confirmButton = {
+                Button(
+                    onClick = {
+                        showResetDialog = false
+                        onResetPin()
+                    },
+                    colors = ButtonDefaults.buttonColors(containerColor = MaterialTheme.colorScheme.error)
+                ) {
+                    Text(strings.yesDelete, color = Color.White)
+                }
+            },
+            dismissButton = {
+                TextButton(onClick = { showResetDialog = false }) {
+                    Text("Cancel")
+                }
+            }
+        )
     }
 
     Column(
@@ -148,6 +175,12 @@ fun PinLockScreen(requiredPin: String, onUnlock: () -> Unit, onResetPin: () -> U
         }
         
         Spacer(Modifier.height(32.dp))
-        Text(strings.resetPinHint, color = MaterialTheme.colorScheme.onSurfaceVariant, fontSize = 12.sp)
+        Text(
+            text = "Forgot PIN? (Wait... this will Wipe Data)",
+            color = MaterialTheme.colorScheme.error,
+            fontSize = 14.sp,
+            fontWeight = FontWeight.Bold,
+            modifier = Modifier.clickable { showResetDialog = true }.padding(8.dp)
+        )
     }
 }

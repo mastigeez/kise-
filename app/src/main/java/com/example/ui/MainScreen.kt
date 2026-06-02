@@ -43,6 +43,14 @@ fun MainScreen(viewModel: FinanceViewModel) {
     val navController = rememberNavController()
     val strings = LocalAppStrings.current
     
+    val snackbarHostState = remember { SnackbarHostState() }
+
+    LaunchedEffect(Unit) {
+        viewModel.messageEvent.collect { message ->
+            snackbarHostState.showSnackbar(message)
+        }
+    }
+
     val getLabel: (Screen) -> String = { screen ->
         when (screen) {
             Screen.Dashboard -> strings.dashboard
@@ -54,8 +62,9 @@ fun MainScreen(viewModel: FinanceViewModel) {
             else -> ""
         }
     }
-    
+
     Scaffold(
+        snackbarHost = { SnackbarHost(snackbarHostState) },
         bottomBar = {
             NavigationBar(
                 containerColor = MaterialTheme.colorScheme.surfaceVariant,
